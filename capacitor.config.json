@@ -1,0 +1,9 @@
+{
+  "appId": "com.jto.onmnotes",
+  "appName": "JTO ONM Notes",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_notes", "iconColor": "#0E7C86" }
+  }
+}
