@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "JTO-ONM-Notes.html"
+      - "native/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+env:
+  APP_FILE: JTO-ONM-Notes.html
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          cp "$APP_FILE" www/index.html
+
+      - name: Create the Android project
+        run: |
+          rm -rf android
+          npx cap add android
+
+      - name: Add folder access, notifications, icons, signing
+        run: |
+          pip install --break-system-packages pillow || pip install pillow
+          python3 native/patch_android.py
+
+      - name: Sync web files into the app
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk JTO-ONM-Notes.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JTO-ONM-Notes-apk
+          path: JTO-ONM-Notes.apk
+
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest JTO-ONM-Notes.apk \
+            --title "JTO ONM Notes (Android)" \
+            --notes "Latest Android build. Open this page on your phone and tap JTO-ONM-Notes.apk to download and install."
